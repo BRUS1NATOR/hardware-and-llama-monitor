@@ -1,6 +1,14 @@
 # AGENTS.md
 
-Single-file Flask dashboard (`ubuntu_hardware_monitor.py`) for a Linux (Ubuntu) server: CPU/RAM, NVIDIA GPU (VRAM, memory clock), SSD I/O, Ethernet traffic, plus a llama.cpp panel fed by a llama-swap service.
+Flask dashboard for a Linux (Ubuntu) server: CPU/RAM, NVIDIA GPU (VRAM, memory clock), SSD I/O, Ethernet traffic, plus a llama.cpp panel fed by a llama-swap service. All server logic lives in `ubuntu_hardware_monitor.py`; the UI is split into `templates/index.html`, `static/style.css`, and `static/app.js`.
+
+## Layout
+
+- `ubuntu_hardware_monitor.py` — metrics collection, llama-swap client, routes.
+- `templates/index.html` — dashboard markup only; no Jinja variables except `url_for` for the static assets.
+- `static/style.css` — all styles.
+- `static/app.js` — Chart.js charts, 2 s polling of `/api/stats` and `/api/llama`, LLAMA panel rendering.
+- `templates/` and `static/` must stay next to `ubuntu_hardware_monitor.py` (Flask resolves them relative to the module).
 
 ## Run
 
@@ -9,13 +17,12 @@ pip install flask psutil
 python3 ubuntu_hardware_monitor.py
 ```
 
-- The docstring at the top of the file says `python3 monitor.py` — that filename is stale; the file is `ubuntu_hardware_monitor.py`.
 - There is no `requirements.txt`; `flask` and `psutil` are the only third-party deps.
 - No tests, lint, or CI. Verify by running the app and hitting endpoints.
 
 ## Endpoints
 
-- `GET /` — dashboard UI (Chart.js from CDN, polls every 2 s). UI text is Russian, embedded in the `HTML` string constant in the same file.
+- `GET /` — dashboard UI (Chart.js from CDN, polls every 2 s). UI text is Russian, in `templates/index.html` and `static/app.js`.
 - `GET /api/stats` — CPU/RAM/GPU/disk/network JSON.
 - `GET /api/llama` — llama-swap data; optional `?model=<id>` selects a model.
 

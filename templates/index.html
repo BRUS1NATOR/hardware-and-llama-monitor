@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server Monitor</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<button class="llama-toggle"
+        id="llama-toggle"
+        type="button"
+        aria-controls="llama-panel"
+        aria-expanded="false">
+  LLAMA ▸
+</button>
+
+<aside class="llama-panel"
+       id="llama-panel"
+       aria-hidden="true">
+
+  <h2>LLAMA.CPP MONITOR</h2>
+
+  <div class="llama-model-row">
+    <label for="llama-model-select">Модель</label>
+    <select id="llama-model-select">
+      <option value="">— нет данных —</option>
+    </select>
+  </div>
+
+  <div class="llama-state" id="llama-state">
+    Получение данных...
+  </div>
+
+  <div id="llama-data"></div>
+
+  <div class="hint">
+    Обновление каждые 2 секунды
+  </div>
+
+</aside>
+
+<button class="gear-toggle"
+        id="gear-toggle"
+        type="button"
+        title="Настройки"
+        aria-controls="settings-panel"
+        aria-expanded="false">
+  ⚙
+</button>
+
+<aside class="settings-panel"
+       id="settings-panel"
+       aria-hidden="true">
+
+  <h2>НАСТРОЙКИ</h2>
+
+  <div class="settings-empty">
+    Раздел в разработке — настройки появятся позже.
+  </div>
+
+</aside>
+<header>
+<h1>SERVER MONITOR</h1>
+<div class="status" id="status">● Подключение…</div>
+</header>
+<main>
+ <section class="band band-one">
+  <div class="card">
+   <h2>CPU — загрузка по ядрам</h2>
+   <div class="metrics"><div class="metric"><div class="label">Общая загрузка</div><div class="value" id="cpu-total">—</div></div></div>
+   <div class="core-grid" id="cpu-cores"></div>
+   <div class="hint" id="cpu-count"></div>
+  </div>
+  <div class="card">
+   <h2>CPU — история загрузки</h2>
+   <div class="metrics"><div class="metric"><div class="label">Температура</div><div class="value" id="cpu-temp">—</div></div></div>
+   <div class="chartbox"><canvas id="cpu-chart"></canvas></div>
+   <div class="chartbox"><canvas id="cpu-temp-chart"></canvas></div>
+  </div>
+  <div class="card">
+   <h2>RAM — оперативная память</h2>
+   <div class="metrics">
+    <div class="metric"><div class="label">Используется</div><div class="value" id="ram-used">—</div></div>
+    <div class="metric"><div class="label">Всего</div><div class="value" id="ram-total">—</div></div>
+    <div class="metric"><div class="label">Загрузка</div><div class="value" id="ram-percent">—</div></div>
+   </div>
+   <div class="chartbox"><canvas id="ram-chart"></canvas></div>
+  </div>
+ </section>
+
+ <section class="band band-two">
+  <div class="card">
+   <h2>VRAM — использование видеопамяти</h2>
+   <div class="metrics"><div class="metric"><div class="label">Занято / всего</div><div class="value" id="gpu-vram">—</div></div></div>
+   <div class="bar-single"><div class="vbar"><div class="vbar-fill vram" id="vram-bar"></div></div></div>
+   <div class="hint" id="vram-percent">—</div>
+  </div>
+  <div class="card">
+   <h2>GPU — график загрузки и VRAM</h2>
+   <div class="metrics">
+    <div class="metric"><div class="label">Загрузка GPU</div><div class="value" id="gpu-load">—</div></div>
+    <div class="metric"><div class="label">Температура</div><div class="value" id="gpu-temp">—</div></div>
+    <div class="metric"><div class="label">Мощность</div><div class="value" id="gpu-power">—</div></div>
+   </div>
+   <div class="chartbox small"><canvas id="gpu-chart"></canvas></div>
+   <div class="hint" id="gpu-name">Ожидание данных NVIDIA…</div>
+  </div>
+  <div class="card">
+   <h2>Частота видеопамяти</h2>
+   <div class="metrics"><div class="metric"><div class="label">Текущая частота</div><div class="value" id="gpu-mem-clock">—</div></div></div>
+   <div class="bar-single"><div class="vbar"><div class="vbar-fill clock" id="clock-bar"></div></div></div>
+   <div class="hint" id="gpu-clock-max">Максимальная частота: —</div>
+  </div>
+ </section>
+
+ <section class="band band-three">
+  <div class="card">
+   <h2>SSD — чтение и запись</h2>
+   <div class="metrics">
+    <div class="metric"><div class="label">Чтение</div><div class="value" id="disk-read">—</div></div>
+    <div class="metric"><div class="label">Запись</div><div class="value" id="disk-write">—</div></div>
+    <div class="metric"><div class="label">Свободно</div><div class="value" id="disk-free">—</div></div>
+    <div class="metric"><div class="label">Всего</div><div class="value" id="disk-total">—</div></div>
+   </div>
+   <div class="chartbox"><canvas id="disk-chart"></canvas></div>
+   <div class="hint" id="disk-info"></div>
+  </div>
+  <div class="card">
+   <h2>Ethernet — сетевой трафик</h2>
+   <div class="metrics">
+    <div class="metric"><div class="label">Входящий</div><div class="value" id="net-recv">—</div></div>
+    <div class="metric"><div class="label">Исходящий</div><div class="value" id="net-sent">—</div></div>
+    <div class="metric"><div class="label">Интерфейс</div><div class="value" id="net-interface">—</div></div>
+   </div>
+   <div class="chartbox"><canvas id="net-chart"></canvas></div>
+   <div class="hint" id="net-info"></div>
+  </div>
+ </section>
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
