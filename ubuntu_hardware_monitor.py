@@ -270,7 +270,9 @@ h2 { font-size:14px; margin:0 0 10px }
   </div>
   <div class="card">
    <h2>CPU — история загрузки</h2>
+   <div class="metrics"><div class="metric"><div class="label">Температура</div><div class="value" id="cpu-temp">—</div></div></div>
    <div class="chartbox"><canvas id="cpu-chart"></canvas></div>
+   <div class="chartbox"><canvas id="cpu-temp-chart"></canvas></div>
   </div>
   <div class="card">
    <h2>RAM — оперативная память</h2>
@@ -497,6 +499,7 @@ function makeChart(id,datasets,max=null) {
  y:{beginAtZero:true,max:max??undefined,ticks:{color:'#8492aa'},grid:{color:'#27344d'}}}}});
 }
 makeChart('cpu-chart',[{label:'CPU %',color:'#60a5fa'}],100);
+makeChart('cpu-temp-chart',[{label:'CPU °C',color:'#fb923c'}]);
 makeChart('ram-chart',[{label:'RAM %',color:'#34d399'}],100);
 makeChart('gpu-chart',[{label:'GPU %',color:'#34d399'},{label:'VRAM %',color:'#a78bfa'}],100);
 makeChart('disk-chart',[{label:'Чтение MB/s',color:'#60a5fa'},{label:'Запись MB/s',color:'#fb923c'}]);
@@ -527,6 +530,8 @@ async function update(){
   const d=await response.json(), now=new Date().toLocaleTimeString();
   set('cpu-total',d.cpu.total.toFixed(1)+'%'); renderCores(d.cpu.cores);
   pushPoint('cpu-chart',[d.cpu.total],now);
+  if(d.cpu.temp!=null){set('cpu-temp',d.cpu.temp.toFixed(1)+' °C');pushPoint('cpu-temp-chart',[d.cpu.temp],now);}
+  else{set('cpu-temp','N/A');}
   set('ram-used',fmtGB(d.ram.used));set('ram-total',fmtGB(d.ram.total));
   set('ram-percent',d.ram.percent.toFixed(1)+'%');pushPoint('ram-chart',[d.ram.percent],now);
   if(d.gpu.available){
@@ -619,6 +624,33 @@ def nvidia_stats():
         }
     except Exception as exc:
         return {"available": False, "error": str(exc)}
+
+
+def cpu_temperature():
+    """Температура CPU в °C через psutil.sensors_temperatures(), None если недоступна."""
+    try:
+        sensors = psutil.sensors_temperatures() or {}
+    except Exception:
+        return None
+
+    readings = [
+        entry.current
+        for values in sensors.values()
+        for entry in values
+        if entry.current is not None
+    ]
+    if not readings:
+        return None
+
+    # Приоритет — специализированные CPU-датчики, иначе максимум по всем
+    for name in ("coretemp", "k10temp", "zenpower"):
+        for sensor_name, values in sensors.items():
+            if name in sensor_name:
+                temps = [e.current for e in values if e.current is not None]
+                if temps:
+                    return max(temps)
+
+    return max(readings)
 
 
 def disk_stats():
@@ -979,7 +1011,7 @@ def api_stats():
     total_cpu = sum(per_core) / len(per_core) if per_core else 0.0
 
     return jsonify({
-        "cpu": {"total": total_cpu, "cores": per_core},
+        "cpu": {"total": total_cpu, "cores": per_core, "temp": cpu_temperature()},
         "ram": {"used": vm.used, "total": vm.total, "available": vm.available,
                 "percent": vm.percent},
         "gpu": nvidia_stats(),
