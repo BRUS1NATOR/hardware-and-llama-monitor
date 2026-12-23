@@ -202,6 +202,7 @@ async function update(){
   const response=await fetch('/api/stats',{cache:'no-store'});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const d=await response.json(), now=new Date().toLocaleTimeString();
+  document.title=d.gpu.available?'VRAM '+fmtGB(d.gpu.memory_used)+' · GPU '+d.gpu.load.toFixed(0)+'%':'Server Monitor';
   set('cpu-total',d.cpu.total.toFixed(1)+'%'); renderCores(d.cpu.cores);
   pushPoint('cpu-chart',[d.cpu.total],now);
   if(d.cpu.temp!=null){set('cpu-temp',d.cpu.temp.toFixed(1)+' °C');pushPoint('cpu-temp-chart',[d.cpu.temp],now);}
@@ -245,3 +246,119 @@ updateLlama();
 
 setInterval(update, 2000);
 setInterval(updateLlama, 2000);
+
+/* ===== Раскладка дашборда: Gridstack.js ===== */
+/* Координаты: x/y — с нуля, w/h — размер в клетках стандартной сетки 12×6.
+   Раскладка сохраняется в localStorage (ключ v4, формат {id:{x,y,w,h}}),
+   сервер при этом не меняется. Выталкивание соседей, рост строк,
+   коллизии и placeholder — на стороне GridStack */
+const LAYOUT_KEY = 'serverMonitorLayout.v4';
+/* Стандартная сетка 12 колонок × 6 рядов (y — ряд 0..5) */
+const DEFAULT_LAYOUT = {
+ 'c-cores': {x:0, y:0, w:4, h:2},  /* ряды 1–2, кол. 1–4  */
+ 'c-load':  {x:4, y:0, w:4, h:1},  /* ряд 1, кол. 5–8     */
+ 'c-temp':  {x:4, y:1, w:4, h:1},  /* ряд 2, кол. 5–8     */
+ 'c-ram':   {x:8, y:0, w:4, h:2},  /* ряд 1, кол. 9–12    */
+ 'c-vram':  {x:0, y:2, w:3, h:2},
+ 'c-gpu':   {x:3, y:2, w:6, h:2},
+ 'c-clock': {x:9, y:2, w:3, h:2},
+ 'c-ssd':   {x:0, y:4, w:6, h:2},
+ 'c-net':   {x:6, y:4, w:6, h:2}
+};
+const mainEl = document.querySelector('main');
+const wideScreen = window.matchMedia('(min-width:1051px)');
+let grid = null;
+
+function layoutItems() {
+ return Object.entries(DEFAULT_LAYOUT).map(([id, p]) => ({id, ...p}));
+}
+
+/* Сохранённая раскладка поверх дефолтной; битые записи игнорируются */
+function loadSavedLayout() {
+ let raw = null;
+
+ try {
+  raw = JSON.parse(localStorage.getItem(LAYOUT_KEY));
+ } catch (e) { /* повреждённый storage — начинаем с дефолта */ }
+
+ const items = layoutItems();
+
+ if (!raw) return items;
+
+ for (const it of items) {
+  const p = raw[it.id];
+
+  if (p && Number.isInteger(p.x) && Number.isInteger(p.y) &&
+      p.x >= 0 && p.y >= 0) {
+   it.x = p.x;
+   it.y = p.y;
+
+   if (Number.isInteger(p.w) && p.w > 0) it.w = p.w;
+   if (Number.isInteger(p.h) && p.h > 0) it.h = p.h;
+  }
+ }
+
+ return items;
+}
+
+function saveLayout() {
+ if (!grid) return;
+
+ const simple = {};
+
+ for (const n of grid.engine.nodes) {
+  simple[n.id] = {x:n.x, y:n.y, w:n.w, h:n.h};
+ }
+
+ localStorage.setItem(LAYOUT_KEY, JSON.stringify(simple));
+}
+
+/* ≤1050px (и случай отказа GridStack): drag выключен, карточки
+   выстраиваются CSS-потоком (см. main.grid-static в style.css) */
+function applyResponsive() {
+ const wide = wideScreen.matches;
+
+ mainEl.classList.toggle('grid-static', !wide);
+
+ if (grid) grid.setStatic(!wide);
+}
+
+function initGrid() {
+ if (!window.GridStack) {
+  mainEl.classList.add('grid-static');
+  return;
+ }
+
+ grid = GridStack.init({
+  column: 12,
+  cellHeight: 202, /* карточка 190px + зазор 12px (margin 6px с каждой стороны) */
+  margin: 6,
+  float: false,    /* брошенная карточка остаётся на месте, соседи выталкиваются */
+  handle: 'h2',    /* перетаскивание начинается с заголовка карточки */
+  resizable: false,
+  staticGrid: !wideScreen.matches
+ }, mainEl);
+
+ grid.on('change', saveLayout);
+ grid.on('dragstart', () => {
+  mainEl.classList.add('grid-dragging');
+  document.body.classList.add('dragging');
+ });
+ grid.on('dragstop', () => {
+  mainEl.classList.remove('grid-dragging');
+  document.body.classList.remove('dragging');
+ });
+
+ grid.load(loadSavedLayout());
+ applyResponsive();
+}
+
+document.getElementById('layout-reset').addEventListener('click', () => {
+ localStorage.removeItem(LAYOUT_KEY);
+
+ if (grid) grid.load(layoutItems());
+});
+
+wideScreen.addEventListener('change', applyResponsive);
+
+initGrid();
