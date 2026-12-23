@@ -73,11 +73,17 @@
    <div class="core-grid" id="cpu-cores"></div>
    <div class="hint" id="cpu-count"></div>
   </div>
-  <div class="card">
-   <h2>CPU — история загрузки</h2>
-   <div class="metrics"><div class="metric"><div class="label">Температура</div><div class="value" id="cpu-temp">—</div></div></div>
-   <div class="chartbox"><canvas id="cpu-chart"></canvas></div>
-   <div class="chartbox"><canvas id="cpu-temp-chart"></canvas></div>
+  <div class="stack">
+   <div class="card">
+    <h2>CPU — нагрузка</h2>
+    <div class="metrics"><div class="metric"><div class="label">Частота</div><div class="value" id="cpu-freq">—</div></div></div>
+    <div class="chartbox small"><canvas id="cpu-chart"></canvas></div>
+   </div>
+   <div class="card">
+    <h2>CPU — температура</h2>
+    <div class="metrics"><div class="metric"><div class="label">Температура</div><div class="value" id="cpu-temp">—</div></div></div>
+    <div class="chartbox small"><canvas id="cpu-temp-chart"></canvas></div>
+   </div>
   </div>
   <div class="card">
    <h2>RAM — оперативная память</h2>

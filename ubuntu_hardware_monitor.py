@@ -129,6 +129,15 @@ def cpu_temperature():
     return max(readings)
 
 
+def cpu_frequency():
+    """Текущая частота CPU в МГц через psutil.cpu_freq(), None если недоступна."""
+    try:
+        freq = psutil.cpu_freq()
+    except Exception:
+        return None
+    return freq.current if freq else None
+
+
 def disk_stats():
     global _last_disk_counters, _last_disk_time
 
@@ -487,7 +496,8 @@ def api_stats():
     total_cpu = sum(per_core) / len(per_core) if per_core else 0.0
 
     return jsonify({
-        "cpu": {"total": total_cpu, "cores": per_core, "temp": cpu_temperature()},
+        "cpu": {"total": total_cpu, "cores": per_core, "temp": cpu_temperature(),
+                "freq": cpu_frequency()},
         "ram": {"used": vm.used, "total": vm.total, "available": vm.available,
                 "percent": vm.percent},
         "gpu": nvidia_stats(),

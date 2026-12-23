@@ -206,6 +206,7 @@ async function update(){
   pushPoint('cpu-chart',[d.cpu.total],now);
   if(d.cpu.temp!=null){set('cpu-temp',d.cpu.temp.toFixed(1)+' °C');pushPoint('cpu-temp-chart',[d.cpu.temp],now);}
   else{set('cpu-temp','N/A');}
+  set('cpu-freq',d.cpu.freq!=null?Math.round(d.cpu.freq)+' MHz':'N/A');
   set('ram-used',fmtGB(d.ram.used));set('ram-total',fmtGB(d.ram.total));
   set('ram-percent',d.ram.percent.toFixed(1)+'%');pushPoint('ram-chart',[d.ram.percent],now);
   if(d.gpu.available){
