@@ -173,8 +173,8 @@ function makeChart(id,datasets,max=null) {
  y:{beginAtZero:true,max:max??undefined,ticks:{color:'#8492aa'},grid:{color:'#27344d'}}}}});
 }
 makeChart('cpu-chart',[{label:'CPU %',color:'#60a5fa'}],100);
-makeChart('cpu-temp-chart',[{label:'CPU °C',color:'#fb923c'}]);
-makeChart('ram-chart',[{label:'RAM %',color:'#34d399'}],100);
+makeChart('cpu-temp-chart',[{label:'CPU °C',color:'#fb923c'}],100);
+makeChart('ram-chart',[{label:'RAM %',color:'#34d399'}], 100);
 makeChart('gpu-chart',[{label:'GPU %',color:'#34d399'},{label:'VRAM %',color:'#a78bfa'}],100);
 makeChart('disk-chart',[{label:'Чтение MB/s',color:'#60a5fa'},{label:'Запись MB/s',color:'#fb923c'}]);
 makeChart('net-chart',[{label:'Входящий MB/s',color:'#34d399'},{label:'Исходящий MB/s',color:'#60a5fa'}]);
