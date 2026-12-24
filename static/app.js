@@ -171,11 +171,11 @@ function makeChart(id,datasets,max=null) {
  plugins:{legend:{labels:{color:'#cbd5e1',boxWidth:12}}},
  scales:{x:{ticks:{color:'#8492aa',maxTicksLimit:6},grid:{color:'#27344d'}},
  y:{beginAtZero:true,max:max??undefined,ticks:{color:'#8492aa'},grid:{color:'#27344d'}}}}});
+ return charts[id];
 }
 makeChart('cpu-chart',[{label:'CPU %',color:'#60a5fa'}],100);
 makeChart('cpu-temp-chart',[{label:'CPU °C',color:'#fb923c'}],100);
 makeChart('ram-chart',[{label:'RAM %',color:'#34d399'}], 100);
-makeChart('gpu-chart',[{label:'GPU %',color:'#34d399'},{label:'VRAM %',color:'#a78bfa'}],100);
 makeChart('disk-chart',[{label:'Чтение MB/s',color:'#60a5fa'},{label:'Запись MB/s',color:'#fb923c'}]);
 makeChart('net-chart',[{label:'Входящий MB/s',color:'#34d399'},{label:'Исходящий MB/s',color:'#60a5fa'}]);
 function pushPoint(id,values,label) {
@@ -188,6 +188,7 @@ function set(id,v){document.getElementById(id).textContent=v}
 function fmtGB(b){return (b/1024**3).toFixed(1)+' GB'}
 function fmtRate(b){return (b/1024**2).toFixed(2)+' MB/s'}
 function setBar(id,pct){document.getElementById(id).style.height=Math.max(0,Math.min(100,pct||0))+'%'}
+function setBarEl(el,pct){el.style.height=Math.max(0,Math.min(100,pct||0))+'%'}
 function renderCores(cores){
  const root=document.getElementById('cpu-cores');
  if(root.dataset.count!==String(cores.length)){
@@ -202,7 +203,8 @@ async function update(){
   const response=await fetch('/api/stats',{cache:'no-store'});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const d=await response.json(), now=new Date().toLocaleTimeString();
-  document.title=d.gpu.available?'VRAM '+fmtGB(d.gpu.memory_used)+' · GPU '+d.gpu.load.toFixed(0)+'%':'Server Monitor';
+  const g0=d.gpu.gpus&&d.gpu.gpus[0];
+  document.title=g0?'VRAM '+fmtGB(g0.memory_used)+' · GPU '+g0.load.toFixed(0)+'%':'Server Monitor';
   set('cpu-total',d.cpu.total.toFixed(1)+'%'); renderCores(d.cpu.cores);
   pushPoint('cpu-chart',[d.cpu.total],now);
   if(d.cpu.temp!=null){set('cpu-temp',d.cpu.temp.toFixed(1)+' °C');pushPoint('cpu-temp-chart',[d.cpu.temp],now);}
@@ -210,27 +212,7 @@ async function update(){
   set('cpu-freq',d.cpu.freq!=null?Math.round(d.cpu.freq)+' MHz':'N/A');
   set('ram-used',fmtGB(d.ram.used));set('ram-total',fmtGB(d.ram.total));
   set('ram-percent',d.ram.percent.toFixed(1)+'%');pushPoint('ram-chart',[d.ram.percent],now);
-  if(d.gpu.available){
-   const vp=d.gpu.memory_total?d.gpu.memory_used/d.gpu.memory_total*100:0;
-   set('gpu-vram',fmtGB(d.gpu.memory_used)+' / '+fmtGB(d.gpu.memory_total));
-   setBar('vram-bar',vp);set('vram-percent',vp.toFixed(1)+'% видеопамяти занято');
-   set('gpu-load',d.gpu.load.toFixed(0)+'%');
-   set('gpu-temp',d.gpu.temperature==null?'—':d.gpu.temperature+' °C');
-   set('gpu-power',d.gpu.power==null?'—':d.gpu.power.toFixed(1)+' W');
-   set('gpu-name',d.gpu.name);
-   pushPoint('gpu-chart',[d.gpu.load,vp],now);
-   if(d.gpu.memory_clock!=null){
-    set('gpu-mem-clock',Math.round(d.gpu.memory_clock)+' MHz');
-    const max=d.gpu.memory_clock_max||d.gpu.memory_clock;
-    setBar('clock-bar',max?d.gpu.memory_clock/max*100:0);
-    set('gpu-clock-max','Максимальная частота: '+Math.round(max)+' MHz');
-   }else{set('gpu-mem-clock','N/A');set('gpu-clock-max','Частота недоступна в nvidia-smi')}
-  }else{
-   ['gpu-vram','gpu-load','gpu-temp','gpu-power','gpu-mem-clock'].forEach(id=>set(id,'N/A'));
-   setBar('vram-bar',0);setBar('clock-bar',0);
-   set('vram-percent','');set('gpu-clock-max','');
-   set('gpu-name',d.gpu.error||'nvidia-smi недоступен');
-  }
+  updateGpus(d.gpu,now);
   set('disk-read',fmtRate(d.disk.read_bytes_sec));set('disk-write',fmtRate(d.disk.write_bytes_sec));
   set('disk-free',fmtGB(d.disk.free));set('disk-total',fmtGB(d.disk.total));
   set('disk-info','Устройство: '+d.disk.device+' · Точка монтирования: '+d.disk.mountpoint+(d.disk.warning?' · '+d.disk.warning:''));
@@ -259,11 +241,10 @@ const DEFAULT_LAYOUT = {
  'c-load':  {x:4, y:0, w:4, h:1},  /* ряд 1, кол. 5–8     */
  'c-temp':  {x:4, y:1, w:4, h:1},  /* ряд 2, кол. 5–8     */
  'c-ram':   {x:8, y:0, w:4, h:2},  /* ряд 1, кол. 9–12    */
- 'c-vram':  {x:0, y:2, w:3, h:2},
- 'c-gpu':   {x:3, y:2, w:6, h:2},
- 'c-clock': {x:9, y:2, w:3, h:2},
  'c-ssd':   {x:0, y:4, w:6, h:2},
  'c-net':   {x:6, y:4, w:6, h:2}
+ /* GPU-карточки (c-vram-N, c-gpu-N) добавляются динамически
+    по числу найденных GPU — см. updateGpus() ниже */
 };
 const mainEl = document.querySelector('main');
 const wideScreen = window.matchMedia('(min-width:1051px)');
@@ -333,9 +314,12 @@ function initGrid() {
   column: 12,
   cellHeight: 202, /* карточка 190px + зазор 12px (margin 6px с каждой стороны) */
   margin: 6,
-  float: false,    /* брошенная карточка остаётся на месте, соседи выталкиваются */
+  float: true,    /* карточка остаётся ровно там, куда бросили; при
+                     коллизии соседи выталкиваются. float:false компактил
+                     сетку и «притягивал» карточку вверх, к соседней сверху */
   handle: 'h2',    /* перетаскивание начинается с заголовка карточки */
-  resizable: false,
+  resizable: true, /* изменение размера за угол (se): высота карточки
+                      меняется, столбцы VRAM растягиваются/сжимаются */
   staticGrid: !wideScreen.matches
  }, mainEl);
 
@@ -362,3 +346,274 @@ document.getElementById('layout-reset').addEventListener('click', () => {
 wideScreen.addEventListener('change', applyResponsive);
 
 initGrid();
+
+/* ===== Динамические GPU-карточки =====
+   nvidia-smi выдаёт по строке на GPU; для каждого найденного GPU
+   создаётся набор из двух карточек (VRAM с частотой памяти / график)
+   из <template id="gpu-card-template">. Количество наборов сверяется
+   с API на каждом тике update(): лишние удаляются, недостающие —
+   добавляются через GridStack.makeWidget() (коллизии выталкивают
+   соседние карточки вниз). Если GPU нет вовсе — один слот с N/A. */
+const gpuTemplate = document.getElementById('gpu-card-template');
+/* [класс карточки в шаблоне, x, w] — строка из двух карточек на 12 колонок */
+const GPU_CARD_KINDS = [
+ ['.c-vram',  0, 3],
+ ['.c-gpu',   3, 6]
+];
+
+/* Ряд под карточками CPU/RAM (в дефолтной раскладке это ряд 2) */
+function gpuBaseRow() {
+ let y = 2;
+
+ if (grid) {
+  for (const id of ['c-cores', 'c-load', 'c-temp', 'c-ram']) {
+   const n = grid.engine.nodes.find(n => n.id === id);
+
+   if (n) y = Math.max(y, n.y + n.h);
+  }
+ }
+
+ return y;
+}
+
+/* Позиция карточки из сохранённой раскладки (если пользователь её
+   перемещал), иначе — дефолтная. saveLayout() пишет в storage все
+   узлы сетки, включая GPU-карточки, поэтому позиции переживают
+   перезагрузку страницы. */
+function savedSlotPos(id, fallback) {
+ let raw = null;
+
+ try {
+  raw = JSON.parse(localStorage.getItem(LAYOUT_KEY));
+ } catch (e) { /* повреждённый storage — дефолт */ }
+
+ const p = raw && raw[id];
+
+ if (p && Number.isInteger(p.x) && Number.isInteger(p.y) &&
+     p.x >= 0 && p.y >= 0) {
+  return {
+   x: p.x,
+   y: p.y,
+   w: Number.isInteger(p.w) && p.w > 0 ? p.w : fallback.w,
+   h: Number.isInteger(p.h) && p.h > 0 ? p.h : fallback.h
+  };
+ }
+
+ return fallback;
+}
+
+function createGpuSlot(idx) {
+ const holder = document.createElement('div');
+ holder.innerHTML = gpuTemplate.innerHTML.replaceAll('__IDX__', String(idx));
+ const baseY = gpuBaseRow() + idx * 2; /* по одному ряду двух карточек на GPU */
+
+ for (const [sel, x, w] of GPU_CARD_KINDS) {
+  const el = holder.querySelector(sel);
+  const pos = savedSlotPos(el.getAttribute('gs-id'), {x, y: baseY, w, h: 2});
+
+  el.setAttribute('gs-x', String(pos.x));
+  el.setAttribute('gs-y', String(pos.y));
+  el.setAttribute('gs-w', String(pos.w));
+  el.setAttribute('gs-h', String(pos.h));
+
+  /* в сетке — карточка должна быть прямым потомком контейнера;
+     вне GridStack (или на узком экране) — обычный CSS-поток */
+  if (grid) {
+   mainEl.appendChild(el);
+   grid.makeWidget(el);
+  } else {
+   mainEl.insertBefore(el, mainEl.querySelector('.c-ssd'));
+  }
+ }
+
+ applyVramCols();
+
+ holder.remove();
+
+ const chartId = 'gpu-chart-' + idx;
+
+ if (charts[chartId]) charts[chartId].destroy();
+ makeChart(chartId, [{label:'GPU %',color:'#34d399'},{label:'VRAM %',color:'#a78bfa'}], 100);
+}
+
+function removeGpuSlot(idx) {
+ for (const el of document.querySelectorAll('.gpu-card[data-gpu="' + idx + '"]')) {
+  if (grid && el.gridstackNode) grid.removeWidget(el);
+  else el.remove();
+ }
+
+ const chartId = 'gpu-chart-' + idx;
+
+ if (charts[chartId]) {
+  charts[chartId].destroy();
+  delete charts[chartId];
+ }
+}
+
+function fillGpuSlot(idx, g, now, error) {
+ const txt = (sel, v) => {
+  const el = document.querySelector('.gpu-card[data-gpu="' + idx + '"] ' + sel);
+
+  if (el) el.textContent = v;
+ };
+ const bar = (sel, pct) => {
+  const el = document.querySelector('.gpu-card[data-gpu="' + idx + '"] ' + sel);
+
+  if (el) setBarEl(el, pct);
+ };
+
+ txt('.g-name', g ? g.name : (error || 'nvidia-smi недоступен'));
+
+ if (!g) {
+  txt('.g-vram', 'N/A');
+  bar('.g-vram-bar', 0);
+  txt('.g-vram-percent', '');
+  txt('.g-load', 'N/A');
+  txt('.g-temp', 'N/A');
+  txt('.g-power', 'N/A');
+  txt('.g-mem-clock', 'N/A');
+  bar('.g-clock-bar', 0);
+  txt('.g-clock-max', '');
+  return;
+ }
+
+ const vp = g.memory_total ? g.memory_used / g.memory_total * 100 : 0;
+
+ txt('.g-vram', fmtGB(g.memory_used) + ' / ' + fmtGB(g.memory_total));
+ bar('.g-vram-bar', vp);
+ txt('.g-vram-percent', vp.toFixed(1) + '% видеопамяти занято');
+ txt('.g-load', g.load.toFixed(0) + '%');
+ txt('.g-temp', g.temperature == null ? '—' : g.temperature + ' °C');
+ txt('.g-power', g.power == null ? '—' : g.power.toFixed(1) + ' W');
+
+ if (g.memory_clock != null) {
+  const max = g.memory_clock_max || g.memory_clock;
+
+  txt('.g-mem-clock', Math.round(g.memory_clock) + ' MHz');
+  bar('.g-clock-bar', max ? g.memory_clock / max * 100 : 0);
+  txt('.g-clock-max', 'Максимальная частота: ' + Math.round(max) + ' MHz');
+ } else {
+  txt('.g-mem-clock', 'N/A');
+  txt('.g-clock-max', 'Частота недоступна в nvidia-smi');
+ }
+
+ const chartId = 'gpu-chart-' + idx;
+
+ if (charts[chartId]) pushPoint(chartId, [g.load, vp], now);
+}
+
+function updateGpus(gpu, now) {
+ const gpus = gpu && gpu.available && Array.isArray(gpu.gpus) ? gpu.gpus : [];
+ const count = gpus.length || 1; /* нет GPU — один слот с N/A */
+ const present = new Set();
+
+ for (const el of document.querySelectorAll('.gpu-card')) {
+  const idx = Number(el.dataset.gpu);
+
+  if (Number.isInteger(idx) && idx < count) present.add(idx);
+ }
+
+ for (const el of document.querySelectorAll('.gpu-card')) {
+  const idx = Number(el.dataset.gpu);
+
+  if (!Number.isInteger(idx) || idx >= count) removeGpuSlot(idx);
+ }
+
+ for (let i = 0; i < count; i++) {
+  if (!present.has(i)) createGpuSlot(i);
+ }
+
+ gpus.forEach((g, i) => fillGpuSlot(i, g, now));
+
+ if (!gpus.length) fillGpuSlot(0, null, now, gpu && gpu.error);
+}
+
+/* ===== Настройки столбцов карточки VRAM =====
+   Шестерёнка в правом верхнем углу карточки открывает меню с
+   чекбоксами «Отображать VRAM» и «Отображать частоту». Состояние
+   общее для всех VRAM-карточек, хранится в localStorage. */
+const VRAM_COLS_KEY = 'serverMonitorVramCols.v1';
+
+function loadVramCols() {
+ let raw = null;
+
+ try {
+  raw = JSON.parse(localStorage.getItem(VRAM_COLS_KEY));
+ } catch (e) { /* повреждённый storage — оба столбца видны */ }
+
+ return {
+  vram: !(raw && raw.vram === false),
+  clock: !(raw && raw.clock === false)
+ };
+}
+
+const vramCols = loadVramCols();
+
+/* Скрытые столбцы — классами на самой карточке сетки (.c-vram);
+   чекбоксы во всех меню синхронизируются с общим состоянием */
+function applyVramCols() {
+ for (const card of document.querySelectorAll('.c-vram')) {
+  card.classList.toggle('hide-vram', !vramCols.vram);
+  card.classList.toggle('hide-clock', !vramCols.clock);
+ }
+
+ for (const box of document.querySelectorAll('.card-menu input[data-col]')) {
+  box.checked = !!vramCols[box.dataset.col];
+ }
+}
+
+function closeCardMenus(except) {
+ for (const menu of document.querySelectorAll('.card-menu')) {
+  if (menu === except) continue;
+
+  menu.hidden = true;
+
+  const btn = menu.parentElement.querySelector('.card-gear');
+
+  if (btn) {
+   btn.setAttribute('aria-expanded', 'false');
+   btn.classList.remove('open');
+  }
+ }
+}
+
+document.addEventListener('click', (e) => {
+ const btn = e.target.closest('.card-gear');
+
+ if (btn) {
+  const menu = btn.parentElement.querySelector('.card-menu');
+  const opened = menu.hidden;
+
+  closeCardMenus(opened ? menu : null);
+  menu.hidden = !opened;
+  btn.setAttribute('aria-expanded', String(opened));
+  btn.classList.toggle('open', opened);
+  return;
+ }
+
+ if (!e.target.closest('.card-menu')) closeCardMenus(null);
+});
+
+document.addEventListener('keydown', (e) => {
+ if (e.key === 'Escape') closeCardMenus(null);
+});
+
+/* Чекбоксы — делегирование: карточки создаются динамически.
+   Скрыть оба столбца нельзя: отключение последнего откатывается */
+document.addEventListener('change', (e) => {
+ const box = e.target.closest('.card-menu input[data-col]');
+
+ if (!box) return;
+
+ const col = box.dataset.col;
+ const other = col === 'vram' ? 'clock' : 'vram';
+
+ if (!box.checked && !vramCols[other]) {
+  box.checked = true;
+  return;
+ }
+
+ vramCols[col] = box.checked;
+ localStorage.setItem(VRAM_COLS_KEY, JSON.stringify(vramCols));
+ applyVramCols();
+});

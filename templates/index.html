@@ -7,7 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@14.1.1/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@14.1.1/dist/gridstack-all.js"></script>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=20261223j">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=20261224c">
 </head>
 <body>
 <button class="llama-toggle"
@@ -101,34 +101,6 @@
    <div class="chartbox"><canvas id="ram-chart"></canvas></div>
   </div>
  </div>
- <div class="grid-stack-item c-vram" gs-id="c-vram" gs-x="0" gs-y="2" gs-w="3" gs-h="2">
-  <div class="grid-stack-item-content card">
-   <h2>VRAM — использование видеопамяти</h2>
-   <div class="metrics"><div class="metric"><div class="label">Занято / всего</div><div class="value" id="gpu-vram">—</div></div></div>
-   <div class="bar-single"><div class="vbar"><div class="vbar-fill vram" id="vram-bar"></div></div></div>
-   <div class="hint" id="vram-percent">—</div>
-  </div>
- </div>
- <div class="grid-stack-item c-gpu" gs-id="c-gpu" gs-x="3" gs-y="2" gs-w="6" gs-h="2">
-  <div class="grid-stack-item-content card">
-   <h2>GPU — график загрузки и VRAM</h2>
-   <div class="metrics">
-    <div class="metric"><div class="label">Загрузка GPU</div><div class="value" id="gpu-load">—</div></div>
-    <div class="metric"><div class="label">Температура</div><div class="value" id="gpu-temp">—</div></div>
-    <div class="metric"><div class="label">Мощность</div><div class="value" id="gpu-power">—</div></div>
-   </div>
-   <div class="chartbox"><canvas id="gpu-chart"></canvas></div>
-   <div class="hint" id="gpu-name">Ожидание данных NVIDIA…</div>
-  </div>
- </div>
- <div class="grid-stack-item c-clock" gs-id="c-clock" gs-x="9" gs-y="2" gs-w="3" gs-h="2">
-  <div class="grid-stack-item-content card">
-   <h2>Частота видеопамяти</h2>
-   <div class="metrics"><div class="metric"><div class="label">Текущая частота</div><div class="value" id="gpu-mem-clock">—</div></div></div>
-   <div class="bar-single"><div class="vbar"><div class="vbar-fill clock" id="clock-bar"></div></div></div>
-   <div class="hint" id="gpu-clock-max">Максимальная частота: —</div>
-  </div>
- </div>
  <div class="grid-stack-item c-ssd" gs-id="c-ssd" gs-x="0" gs-y="4" gs-w="6" gs-h="2">
   <div class="grid-stack-item-content card">
    <h2>SSD — чтение и запись</h2>
@@ -155,7 +127,42 @@
   </div>
  </div>
 </main>
+<template id="gpu-card-template">
+ <div class="grid-stack-item c-vram gpu-card" gs-id="c-vram-__IDX__" data-gpu="__IDX__" gs-x="0" gs-y="2" gs-w="3" gs-h="2">
+  <div class="grid-stack-item-content card">
+   <h2>VRAM — GPU __IDX__<span class="title-value g-name">—</span></h2>
+   <button class="card-gear" type="button" title="Настройки" aria-expanded="false">⚙</button>
+   <div class="card-menu" hidden>
+    <label><input type="checkbox" data-col="vram" checked> Отображать VRAM</label>
+    <label><input type="checkbox" data-col="clock" checked> Отображать частоту</label>
+   </div>
+   <div class="vram-cols">
+    <div class="vram-col col-vram">
+     <div class="metrics"><div class="metric"><div class="label">Занято / всего</div><div class="value g-vram">—</div></div></div>
+     <div class="bar-single"><div class="vbar"><div class="vbar-fill vram g-vram-bar"></div></div></div>
+     <div class="hint g-vram-percent">—</div>
+    </div>
+    <div class="vram-col col-clock">
+     <div class="metrics"><div class="metric"><div class="label">Частота</div><div class="value g-mem-clock">—</div></div></div>
+     <div class="bar-single"><div class="vbar"><div class="vbar-fill clock g-clock-bar"></div></div></div>
+     <div class="hint g-clock-max">Максимальная частота: —</div>
+    </div>
+   </div>
+  </div>
+ </div>
+ <div class="grid-stack-item c-gpu gpu-card" gs-id="c-gpu-__IDX__" data-gpu="__IDX__" gs-x="3" gs-y="2" gs-w="6" gs-h="2">
+  <div class="grid-stack-item-content card">
+   <h2>GPU __IDX__ — загрузка и VRAM<span class="title-value g-name">—</span></h2>
+   <div class="metrics">
+    <div class="metric"><div class="label">Загрузка GPU</div><div class="value g-load">—</div></div>
+    <div class="metric"><div class="label">Температура</div><div class="value g-temp">—</div></div>
+    <div class="metric"><div class="label">Мощность</div><div class="value g-power">—</div></div>
+   </div>
+   <div class="chartbox"><canvas id="gpu-chart-__IDX__"></canvas></div>
+  </div>
+ </div>
+</template>
 <div class="status" id="status">● Подключение…</div>
-<script src="{{ url_for('static', filename='app.js') }}?v=20261223j"></script>
+<script src="{{ url_for('static', filename='app.js') }}?v=20261224d"></script>
 </body>
 </html>

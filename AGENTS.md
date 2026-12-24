@@ -36,7 +36,7 @@ python3 ubuntu_hardware_monitor.py
 ## Gotchas
 
 - External subprocess calls (all timeout 3 s, failures degrade gracefully, never crash the app):
-  - `nvidia-smi --query-gpu=... --format=csv,noheader,nounits` (first CSV line parsed).
+  - `nvidia-smi --query-gpu=... --format=csv,noheader,nounits` (парсится по строке CSV на каждый GPU; `/api/stats` отдаёт массив `gpu.gpus`, битые строки пропускаются).
   - `systemctl is-active llama.service` for the llama panel service status.
 - llama-swap integration: `GET /v1/models` (model list + meta) and `GET /metrics?model=<id>` (Prometheus text; metrics are `llamacpp:<name>`, e.g. `prompt_tokens_seconds`, `spec_decode_num_accepted_tokens_total` for MTP stats).
 - Disk and network I/O rates are deltas between consecutive `/api/stats` calls (thread-locked); the first call returns 0.

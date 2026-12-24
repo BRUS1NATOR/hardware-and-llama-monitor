@@ -26,11 +26,12 @@ main { max-width:1600px; margin:0 auto; position:relative }
  body.dragging main h2 { cursor:grabbing }
 }
 .card { background:var(--panel); border:1px solid var(--line); border-radius:13px;
- padding:14px; min-width:0; overflow:hidden;
+ padding:14px; min-width:0; overflow:hidden; position:relative;
  display:flex; flex-direction:column }
 h2 { font-size:14px; margin:0 0 10px }
 .title-value { color:var(--blue); font-weight:650; font-variant-numeric:tabular-nums;
- margin-left:6px; white-space:nowrap }
+ margin-left:6px; white-space:nowrap; max-width:55%; overflow:hidden;
+ text-overflow:ellipsis; vertical-align:bottom }
 .metrics { display:flex; flex-wrap:wrap; gap:14px; margin-bottom:8px }
 .metric { min-width:85px }
 .label { color:var(--muted); font-size:11px }
@@ -48,15 +49,39 @@ h2 { font-size:14px; margin:0 0 10px }
 .vbar-fill.clock { background:var(--orange) }
 .vbar-label { color:var(--muted); font-size:10px; white-space:nowrap }
 .vbar-value { font-size:10px; font-variant-numeric:tabular-nums }
-.bar-single { display:flex; justify-content:center; align-items:flex-end; min-height:145px }
-.bar-single .vbar { width:48px; max-width:48px; height:112px }
-.bar-single .vbar-fill { background:var(--purple) }
+/* flex:1 + min-height:0 — полоса растягивается и сжимается вместе
+   с карточкой при её ресайзе (без минимума не появляется скролл) */
+.bar-single { display:flex; justify-content:center; align-items:stretch;
+ flex:1; min-height:0 }
+.bar-single .vbar { width:48px; max-width:48px; height:auto }
+.bar-single .vbar-fill:not(.clock) { background:var(--purple) }
+/* Шестерёнка и выпадающее меню карточки VRAM */
+.card-gear { position:absolute; top:8px; right:8px; z-index:2;
+ border:1px solid transparent; border-radius:7px; padding:2px 6px;
+ font-size:15px; line-height:1.3; color:var(--muted); background:transparent;
+ cursor:pointer; transition:transform .22s ease, color .15s ease }
+.card-gear:hover { color:var(--text); border-color:var(--line) }
+.card-gear.open { transform:rotate(90deg); color:var(--text) }
+.card-menu { position:absolute; top:36px; right:8px; z-index:600;
+ display:flex; flex-direction:column; gap:7px; padding:10px 12px;
+ background:#1d2942; border:1px solid var(--line); border-radius:9px;
+ box-shadow:0 6px 22px #0007; min-width:172px }
+.card-menu[hidden] { display:none }
+.card-menu label { display:flex; align-items:center; gap:8px;
+ font-size:12px; color:var(--text); cursor:pointer; white-space:nowrap }
+.card-menu input { accent-color:var(--blue) }
+/* Два столбца карточки VRAM: видеопамять и частота памяти */
+.vram-cols { display:flex; gap:14px; flex:1; min-height:0 }
+.vram-col { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column }
+.c-vram h2 { padding-right:30px }
+.c-vram.hide-vram .col-vram { display:none }
+.c-vram.hide-clock .col-clock { display:none }
 /* Статичный режим (≤1050px — drag отключён, либо GridStack не загрузился):
    класс grid-static вешает JS по matchMedia; карточки выстраиваются
    обычным CSS-потоком, инлайн-стили GridStack переопределяются */
 main.grid-static { display:grid; grid-template-columns:repeat(6,1fr); gap:12px;
  height:auto!important }
-main.grid-static>.grid-stack-item { position:static!important; width:auto!important;
+main.grid-static>.grid-stack-item { position:relative!important; width:auto!important;
  height:auto!important; left:auto!important; top:auto!important }
 main.grid-static>.grid-stack-item>.grid-stack-item-content {
  position:static!important; width:auto!important; height:auto!important;
@@ -68,7 +93,6 @@ main.grid-static .c-temp  { grid-column:auto/span 3 }
 main.grid-static .c-ram   { grid-column:1/-1 }
 main.grid-static .c-vram  { grid-column:auto/span 3 }
 main.grid-static .c-gpu   { grid-column:auto/span 3 }
-main.grid-static .c-clock { grid-column:1/-1 }
 main.grid-static .c-ssd   { grid-column:1/-1 }
 main.grid-static .c-net   { grid-column:1/-1 }
 main.grid-static .chartbox { min-height:150px }

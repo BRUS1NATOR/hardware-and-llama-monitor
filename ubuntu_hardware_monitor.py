@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Simple Ubuntu hardware dashboard:
-CPU per-core, NVIDIA VRAM and memory clock, RAM, SSD I/O and Ethernet traffic.
+CPU per-core, NVIDIA GPUs (VRAM, load, memory clock), RAM, SSD I/O and Ethernet traffic.
 
 Install:
   sudo apt update
@@ -53,8 +53,9 @@ _last_net_time = None
 
 
 def nvidia_stats():
+    """Статистика по всем NVIDIA GPU: nvidia-smi выдаёт по строке CSV на GPU."""
     if not shutil.which("nvidia-smi"):
-        return {"available": False, "error": "Команда nvidia-smi не найдена"}
+        return {"available": False, "error": "Команда nvidia-smi не найдена", "gpus": []}
 
     query = (
         "name,utilization.gpu,memory.used,memory.total,"
@@ -65,10 +66,9 @@ def nvidia_stats():
             ["nvidia-smi", f"--query-gpu={query}", "--format=csv,noheader,nounits"],
             capture_output=True, text=True, timeout=3, check=True
         )
-        line = result.stdout.strip().splitlines()[0]
-        fields = [x.strip() for x in line.split(",")]
-        if len(fields) < 8:
-            raise ValueError("Неожиданный формат ответа nvidia-smi")
+        lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+        if not lines:
+            raise ValueError("nvidia-smi не вернула данных о GPU")
 
         def number(value):
             try:
@@ -76,30 +76,36 @@ def nvidia_stats():
             except (TypeError, ValueError):
                 return None
 
-        load = number(fields[1])
-        used_mb = number(fields[2])
-        total_mb = number(fields[3])
-        temp = number(fields[4])
-        power = number(fields[5])
-        memory_clock = number(fields[6])
-        memory_clock_max = number(fields[7])
+        gpus = []
+        for index, line in enumerate(lines):
+            fields = [x.strip() for x in line.split(",")]
+            if len(fields) < 8:
+                continue  # битую строку пропускаем, остальные GPU не теряем
 
-        if load is None or used_mb is None or total_mb is None:
-            raise ValueError("NVIDIA вернула недоступные значения")
+            load = number(fields[1])
+            used_mb = number(fields[2])
+            total_mb = number(fields[3])
+            if load is None or used_mb is None or total_mb is None:
+                continue
 
-        return {
-            "available": True,
-            "name": fields[0],
-            "load": load,
-            "memory_used": used_mb * 1024**2,
-            "memory_total": total_mb * 1024**2,
-            "temperature": temp,
-            "power": power,
-            "memory_clock": memory_clock,
-            "memory_clock_max": memory_clock_max,
-        }
+            gpus.append({
+                "index": index,
+                "name": fields[0],
+                "load": load,
+                "memory_used": used_mb * 1024**2,
+                "memory_total": total_mb * 1024**2,
+                "temperature": number(fields[4]),
+                "power": number(fields[5]),
+                "memory_clock": number(fields[6]),
+                "memory_clock_max": number(fields[7]),
+            })
+
+        if not gpus:
+            raise ValueError("Неожиданный формат ответа nvidia-smi")
+
+        return {"available": True, "count": len(gpus), "gpus": gpus}
     except Exception as exc:
-        return {"available": False, "error": str(exc)}
+        return {"available": False, "error": str(exc), "gpus": []}
 
 
 def cpu_temperature():
