@@ -241,6 +241,16 @@ function pushPoint(id,values,label) {
  c.update('none');
 }
 function set(id,v){document.getElementById(id).textContent=v}
+
+function gpuMaxTemp(gpus) {
+  return Math.max.apply(Math, gpus.map(function(o) { return o.temperature; }));
+}
+function gpuTotalUsed(gpus) {
+   return (gpus.map(x=>x.memory_used)).reduce((partialSum, a) => partialSum + a / 1024**3, 0);
+}
+function gpuTotalLoad(gpus) {
+   return (gpus.map(x=>x.load)).reduce((partialSum, a) => partialSum + a, 0) / gpus.length;
+}
 function fmtGB(b){return (b/1024**3).toFixed(1)+' GB'}
 function fmtRate(b){return (b/1024**2).toFixed(2)+' MB/s'}
 /* Высота столбика: при включённых «делениях» заправка привязывается
@@ -268,8 +278,8 @@ async function update(){
   const response=await fetch('/api/stats',{cache:'no-store'});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const d=await response.json(), now=new Date().toLocaleTimeString();
-  const g0=d.gpu.gpus&&d.gpu.gpus[0];
-  document.title=g0?'VRAM '+fmtGB(g0.memory_used)+' · GPU '+g0.load.toFixed(0)+'%':'Server Monitor';
+  const gpus = d.gpu.gpus;
+  document.title= gpus ? 'GPU ' + gpuMaxTemp(gpus) + '°C '+ gpuTotalUsed(gpus).toFixed(1) + ' GB ' + gpuTotalLoad(gpus) + '%' : 'Server Monitor';
   set('cpu-total',d.cpu.total.toFixed(1)+'%'); renderCores(d.cpu.cores);
   pushPoint('cpu-chart',[d.cpu.total],now);
   if(d.cpu.temp!=null){set('cpu-temp',d.cpu.temp.toFixed(1)+' °C');pushPoint('cpu-temp-chart',[d.cpu.temp],now);}
