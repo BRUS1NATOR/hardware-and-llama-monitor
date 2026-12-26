@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,7 +7,17 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@14.1.1/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@14.1.1/dist/gridstack-all.js"></script>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=20261226a">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=20261226b">
+<script>
+/* Тема из localStorage до первой отрисовки (без вспышки при перезагрузке);
+   значение проверяется — неизвестное оставляет тёмную (дефолт) */
+try {
+  const t = localStorage.getItem('serverMonitorTheme.v1');
+  if (['dark', 'light', 'green', 'violet'].includes(t)) {
+    document.documentElement.dataset.theme = t;
+  }
+} catch (e) { /* storage недоступен — остаётся тёмная */ }
+</script>
 </head>
 <body>
 <button class="llama-toggle"
@@ -61,14 +71,20 @@
   <h2>НАСТРОЙКИ</h2>
 
   <div class="settings-group">
+    <div class="settings-group-label">Тема</div>
+    <select class="settings-select" id="theme-select">
+      <option value="dark">Тёмная</option>
+      <option value="light">Светлая</option>
+      <option value="green">Зелёная</option>
+      <option value="violet">Фиолетовая</option>
+    </select>
+  </div>
+
+  <div class="settings-group">
     <div class="settings-group-label">Раскладка дашборда</div>
     <button class="settings-btn" id="layout-reset" type="button">
       Сбросить раскладку к исходной
     </button>
-  </div>
-
-  <div class="settings-empty">
-    Раздел в разработке — настройки появятся позже.
   </div>
 
 </aside>
@@ -165,6 +181,6 @@
  </div>
 </template>
 <div class="status" id="status">● Подключение…</div>
-<script src="{{ url_for('static', filename='app.js') }}?v=20261226a"></script>
+<script src="{{ url_for('static', filename='app.js') }}?v=20261226b"></script>
 </body>
 </html>

@@ -194,23 +194,28 @@ document.getElementById('llama-reset').addEventListener('click', async () => {
   updateLlama();
 });
 
+/* Цвета берутся из CSS-переменных темы (см. style.css): d.color — имя
+   переменной вида '--blue'. Ссылка на переменную хранится на экземпляре
+   графика ($colorVars), чтобы rethemeCharts() перекрасила его при смене
+   темы; новые графики (GPU-карточки) получают цвета текущей темы сами */
 function makeChart(id,datasets,max=null) {
  const ctx=document.getElementById(id);
  charts[id]=new Chart(ctx,{type:'line',data:{labels:[],datasets:datasets.map(d=>({
-  label:d.label,data:[],borderColor:d.color,backgroundColor:d.color,
+  label:d.label,data:[],borderColor:cssVar(d.color),backgroundColor:cssVar(d.color),
   borderWidth:2,pointRadius:0,tension:.25,fill:false
  }))},options:{responsive:true,maintainAspectRatio:false,animation:false,
  interaction:{intersect:false,mode:'index'},
- plugins:{legend:{labels:{color:'#cbd5e1',boxWidth:12}}},
- scales:{x:{ticks:{color:'#8492aa',maxTicksLimit:6},grid:{color:'#27344d'}},
- y:{beginAtZero:true,max:max??undefined,ticks:{color:'#8492aa'},grid:{color:'#27344d'}}}}});
+ plugins:{legend:{labels:{color:cssVar('--chart-legend'),boxWidth:12}}},
+ scales:{x:{ticks:{color:cssVar('--chart-ticks'),maxTicksLimit:6},grid:{color:cssVar('--chart-grid')}},
+ y:{beginAtZero:true,max:max??undefined,ticks:{color:cssVar('--chart-ticks')},grid:{color:cssVar('--chart-grid')}}}}});
+ charts[id].$colorVars=datasets.map(d=>d.color);
  return charts[id];
 }
-makeChart('cpu-chart',[{label:'CPU %',color:'#60a5fa'}],100);
-makeChart('cpu-temp-chart',[{label:'CPU °C',color:'#fb923c'}],100);
-makeChart('ram-chart',[{label:'RAM %',color:'#34d399'}], 100);
-makeChart('disk-chart',[{label:'Чтение MB/s',color:'#60a5fa'},{label:'Запись MB/s',color:'#fb923c'}]);
-makeChart('net-chart',[{label:'Входящий MB/s',color:'#34d399'},{label:'Исходящий MB/s',color:'#60a5fa'}]);
+makeChart('cpu-chart',[{label:'CPU %',color:'--blue'}],100);
+makeChart('cpu-temp-chart',[{label:'CPU °C',color:'--orange'}],100);
+makeChart('ram-chart',[{label:'RAM %',color:'--green'}], 100);
+makeChart('disk-chart',[{label:'Чтение MB/s',color:'--blue'},{label:'Запись MB/s',color:'--orange'}]);
+makeChart('net-chart',[{label:'Входящий MB/s',color:'--green'},{label:'Исходящий MB/s',color:'--blue'}]);
 function pushPoint(id,values,label) {
  const c=charts[id]; c.data.labels.push(label);
  values.forEach((v,i)=>c.data.datasets[i].data.push(v));
@@ -466,7 +471,7 @@ function createGpuSlot(idx) {
  const chartId = 'gpu-chart-' + idx;
 
  if (charts[chartId]) charts[chartId].destroy();
- makeChart(chartId, [{label:'GPU %',color:'#34d399'},{label:'VRAM %',color:'#a78bfa'}], 100);
+ makeChart(chartId, [{label:'GPU %',color:'--green'},{label:'VRAM %',color:'--purple'}], 100);
 }
 
 function removeGpuSlot(idx) {
@@ -650,3 +655,54 @@ document.addEventListener('change', (e) => {
  localStorage.setItem(VRAM_COLS_KEY, JSON.stringify(vramCols));
  applyVramCols();
 });
+
+/* ===== Темы =====
+   Имя темы хранится в localStorage строкой (THEME_KEY) и применяется
+   атрибутом data-theme на <html> — палитры описаны CSS-переменными в
+   style.css. Инлайн-скрипт в index.html выставляет тему до первой
+   отрисовки (без вспышки); этот блок синхронизирует селект и
+   перекрашивает графики при переключении */
+const THEME_KEY = 'serverMonitorTheme.v1';
+const THEMES = ['dark', 'light', 'green', 'violet'];
+
+function cssVar(name) {
+ return getComputedStyle(document.documentElement)
+  .getPropertyValue(name).trim();
+}
+
+/* Перекрасить все графики при смене темы: цвета осей/легенды и линий
+   дата-сетов перечитываются из CSS-переменных. GPU-графики, созданные
+   позже, уже получают актуальные цвета в makeChart() */
+function rethemeCharts() {
+ for (const c of Object.values(charts)) {
+  c.data.datasets.forEach((ds, i) => {
+   const col = cssVar(c.$colorVars[i]);
+   ds.borderColor = col;
+   ds.backgroundColor = col;
+  });
+  c.options.plugins.legend.labels.color = cssVar('--chart-legend');
+  c.options.scales.x.ticks.color = cssVar('--chart-ticks');
+  c.options.scales.y.ticks.color = cssVar('--chart-ticks');
+  c.options.scales.x.grid.color = cssVar('--chart-grid');
+  c.options.scales.y.grid.color = cssVar('--chart-grid');
+  c.update('none');
+ }
+}
+
+function applyTheme(name) {
+ if (!THEMES.includes(name)) return;
+
+ document.documentElement.dataset.theme = name;
+ localStorage.setItem(THEME_KEY, name);
+ document.getElementById('theme-select').value = name;
+ rethemeCharts();
+}
+
+document.getElementById('theme-select').addEventListener('change', (e) => {
+ applyTheme(e.target.value);
+});
+
+/* Синхронизация селекта с темой, выставленной инлайн-скриптом в <head> */
+document.getElementById('theme-select').value =
+ THEMES.includes(document.documentElement.dataset.theme)
+ ? document.documentElement.dataset.theme : 'dark';

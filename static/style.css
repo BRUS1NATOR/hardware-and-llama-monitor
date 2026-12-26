@@ -1,6 +1,32 @@
+/* Палитры — CSS-переменные. Тёмная тема задана в :root и служит
+   фолбэком (JS выключен / неизвестная тема); остальные темы
+   переопределяют переменные селектором html[data-theme="..."] */
 :root { color-scheme:dark; --bg:#0b1020; --panel:#141c2f; --muted:#9aa8c0;
  --text:#edf2ff; --line:#27344d; --blue:#60a5fa; --green:#34d399;
- --purple:#a78bfa; --orange:#fb923c }
+ --purple:#a78bfa; --orange:#fb923c; --surface:#1d2942;
+ --surface-hover:#27344d; --panel-side:#10182a; --track:#202c43;
+ --chart-grid:#27344d; --chart-ticks:#8492aa; --chart-legend:#cbd5e1 }
+/* Светлая */
+html[data-theme="light"] { color-scheme:light;
+ --bg:#f1f5f9; --panel:#ffffff; --muted:#64748b;
+ --text:#0f172a; --line:#cbd5e1; --blue:#2563eb; --green:#059669;
+ --purple:#7c3aed; --orange:#ea580c; --surface:#e2e8f0;
+ --surface-hover:#cbd5e1; --panel-side:#ffffff; --track:#e2e8f0;
+ --chart-grid:#e2e8f0; --chart-ticks:#64748b; --chart-legend:#334155 }
+/* Зелёный акцент (тёмный фон) */
+html[data-theme="green"] { color-scheme:dark;
+ --bg:#07130d; --panel:#0e2016; --muted:#8fb8a0;
+ --text:#e3f6e9; --line:#1e3a2a; --blue:#2dd4bf; --green:#4ade80;
+ --purple:#a3e635; --orange:#fbbf24; --surface:#12291c;
+ --surface-hover:#1e3a2a; --panel-side:#0a1a11; --track:#16301f;
+ --chart-grid:#1e3a2a; --chart-ticks:#7ba88d; --chart-legend:#c9e8d4 }
+/* Фиолетовый акцент (тёмный фон) */
+html[data-theme="violet"] { color-scheme:dark;
+ --bg:#120b20; --panel:#1c1230; --muted:#ab9ec7;
+ --text:#f3edff; --line:#3a2a55; --blue:#818cf8; --green:#2dd4bf;
+ --purple:#c084fc; --orange:#fb7185; --surface:#251740;
+ --surface-hover:#3a2a55; --panel-side:#170e2a; --track:#2a1b47;
+ --chart-grid:#3a2a55; --chart-ticks:#9d8fc0; --chart-legend:#ddd0f5 }
 * { box-sizing:border-box }
 body { margin:0; padding:18px; background:var(--bg); color:var(--text);
  font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif }
@@ -12,13 +38,14 @@ main { max-width:1600px; margin:0 auto; position:relative }
 /* Линии сетки клеток: показываются только во время перетаскивания */
 .grid-stack.grid-dragging {
  background-image:
-  repeating-linear-gradient(90deg, rgba(96,165,250,.35) 0 1px,
+  repeating-linear-gradient(90deg, color-mix(in srgb, var(--blue) 35%, transparent) 0 1px,
    transparent 1px calc(100%/12)),
-  repeating-linear-gradient(180deg, rgba(96,165,250,.35) 0 1px,
+  repeating-linear-gradient(180deg, color-mix(in srgb, var(--blue) 35%, transparent) 0 1px,
    transparent 1px var(--gs-cell-height,202px)) }
 /* Подсветка клетки-цели (placeholder) под перетаскиваемую карточку */
 .grid-stack-placeholder>.placeholder-content {
- background:rgba(96,165,250,.12); border:2px dashed var(--blue);
+ background:color-mix(in srgb, var(--blue) 12%, transparent);
+ border:2px dashed var(--blue);
  border-radius:13px }
 @media(min-width:1051px) {
  main h2 { cursor:grab; user-select:none; -webkit-user-select:none }
@@ -41,7 +68,7 @@ h2 { font-size:14px; margin:0 0 10px }
 .core-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(28px,1fr));
  gap:7px; align-items:end; min-height:145px; padding:5px 0 }
 .vbar-wrap { display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0 }
-.vbar { width:100%; max-width:25px; height:105px; background:#202c43; border-radius:5px;
+.vbar { width:100%; max-width:25px; height:105px; background:var(--track); border-radius:5px;
  display:flex; align-items:flex-end; overflow:hidden }
 .vbar-fill { width:100%; height:0%; background:var(--blue); border-radius:4px;
  transition:height .25s ease }
@@ -64,7 +91,7 @@ h2 { font-size:14px; margin:0 0 10px }
 .card-gear.open { transform:rotate(90deg); color:var(--text) }
 .card-menu { position:absolute; top:36px; right:8px; z-index:600;
  display:flex; flex-direction:column; gap:7px; padding:10px 12px;
- background:#1d2942; border:1px solid var(--line); border-radius:9px;
+ background:var(--surface); border:1px solid var(--line); border-radius:9px;
  box-shadow:0 6px 22px #0007; min-width:172px }
 .card-menu[hidden] { display:none }
 .card-menu label { display:flex; align-items:center; gap:8px;
@@ -110,7 +137,7 @@ main.grid-static .chartbox { min-height:150px }
   border-radius:9px;
   padding:9px 12px;
   color:var(--text);
-  background:#1d2942;
+  background:var(--surface);
   cursor:pointer;
   box-shadow:0 4px 18px #0005;
 }
@@ -124,7 +151,7 @@ main.grid-static .chartbox { min-height:150px }
   width:min(390px,92vw);
   overflow-y:auto;
   padding:64px 16px 20px;
-  background:#10182a;
+  background:var(--panel-side);
   border-right:1px solid var(--line);
   box-shadow:8px 0 30px #0006;
   transform:translateX(-105%);
@@ -154,7 +181,7 @@ main.grid-static .chartbox { min-height:150px }
   justify-content:space-between;
   gap:12px;
   padding:6px 0;
-  border-bottom:1px solid #27344d88;
+  border-bottom:1px solid color-mix(in srgb, var(--line) 53%, transparent);
   font-size:12px;
 }
 
@@ -174,7 +201,7 @@ main.grid-static .chartbox { min-height:150px }
 }
 
 .llama-state.error {
-  color:#fb923c;
+  color:var(--orange);
 }
 
 .llama-model-row {
@@ -193,7 +220,7 @@ main.grid-static .chartbox { min-height:150px }
 .llama-model-row select {
   flex:1;
   min-width:0;
-  background:#1d2942;
+  background:var(--surface);
   color:var(--text);
   border:1px solid var(--line);
   border-radius:8px;
@@ -203,7 +230,7 @@ main.grid-static .chartbox { min-height:150px }
 
 .llama-reset-btn {
   flex-shrink:0;
-  background:#1d2942;
+  background:var(--surface);
   color:var(--text);
   border:1px solid var(--line);
   border-radius:8px;
@@ -213,7 +240,7 @@ main.grid-static .chartbox { min-height:150px }
 }
 
 .llama-reset-btn:hover {
-  background:#27344d;
+  background:var(--surface-hover);
 }
 
 .llama-reset-btn:disabled {
@@ -232,7 +259,7 @@ main.grid-static .chartbox { min-height:150px }
   font-size:17px;
   line-height:1;
   color:var(--text);
-  background:#1d2942;
+  background:var(--surface);
   cursor:pointer;
   box-shadow:0 4px 18px #0005;
   transition:transform .22s ease;
@@ -251,7 +278,7 @@ main.grid-static .chartbox { min-height:150px }
   width:min(390px,92vw);
   overflow-y:auto;
   padding:64px 16px 20px;
-  background:#10182a;
+  background:var(--panel-side);
   border-left:1px solid var(--line);
   box-shadow:-8px 0 30px #0006;
   transform:translateX(105%);
@@ -267,9 +294,19 @@ main.grid-static .chartbox { min-height:150px }
   font-size:17px;
 }
 
-.settings-empty {
-  color:var(--muted);
-  font-size:12px;
+.settings-select {
+  width:100%;
+  background:var(--surface);
+  color:var(--text);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:8px 10px;
+  font-size:13px;
+  cursor:pointer;
+}
+
+.settings-select:hover {
+  border-color:var(--blue);
 }
 
 .settings-group {
@@ -290,7 +327,7 @@ main.grid-static .chartbox { min-height:150px }
   border-radius:8px;
   padding:8px 12px;
   color:var(--text);
-  background:#1d2942;
+  background:var(--surface);
   font-size:12px;
   cursor:pointer;
 }
