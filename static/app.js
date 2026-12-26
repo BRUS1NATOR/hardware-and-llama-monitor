@@ -105,8 +105,12 @@ async function updateLlama() {
       ]],
 
       ['Производительность', [
-        ['Обработка prompt', d.pp_tps + ' tokens/s'],
-        ['Генерация', d.tg_tps + ' tokens/s'],
+        ['Обработка prompt — сейчас', d.pp_tps + ' tokens/s'],
+        ['Обработка prompt — среднее', d.pp_tps_avg + ' tokens/s'],
+        ['Обработка prompt — последнее', d.pp_tps_last + ' tokens/s'],
+        ['Генерация — сейчас', d.tg_tps + ' tokens/s'],
+        ['Генерация — среднее', d.tg_tps_avg + ' tokens/s'],
+        ['Генерация — последнее', d.tg_tps_last + ' tokens/s'],
         ['Запросов в обработке', d.requests_processing],
         ['Токенов в prompt', d.prompt_tokens],
         ['Сгенерировано токенов', d.generated_tokens]
@@ -158,6 +162,35 @@ async function updateLlama() {
 
 document.getElementById('llama-model-select').addEventListener('change', (e) => {
   llamaSelectedModel = e.target.value || null;
+  updateLlama();
+});
+
+/* Сброс накопленных значений скорости: база счётчиков фиксируется на
+   сервере, среднее начинает считаться с момента сброса */
+document.getElementById('llama-reset').addEventListener('click', async () => {
+  const select = document.getElementById('llama-model-select');
+  const model = llamaSelectedModel || select.value || '';
+  const state = document.getElementById('llama-state');
+
+  if (!confirm('Сбросить накопленные значения скорости' +
+      (model ? ' для модели «' + model + '»' : '') + '?')) {
+    return;
+  }
+
+  const button = document.getElementById('llama-reset');
+  button.disabled = true;
+
+  try {
+    await fetch('/api/llama/reset?model=' + encodeURIComponent(model), {
+      method: 'POST'
+    });
+  } catch (e) {
+    state.textContent = '● Ошибка сброса: ' + e.message;
+    state.classList.add('error');
+  } finally {
+    button.disabled = false;
+  }
+
   updateLlama();
 });
 

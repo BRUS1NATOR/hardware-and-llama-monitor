@@ -201,6 +201,26 @@ main.grid-static .chartbox { min-height:150px }
   font-size:12px;
 }
 
+.llama-reset-btn {
+  flex-shrink:0;
+  background:#1d2942;
+  color:var(--text);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:6px 10px;
+  font-size:12px;
+  cursor:pointer;
+}
+
+.llama-reset-btn:hover {
+  background:#27344d;
+}
+
+.llama-reset-btn:disabled {
+  opacity:.5;
+  cursor:default;
+}
+
 .gear-toggle {
   position:fixed;
   right:14px;

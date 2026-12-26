@@ -43,6 +43,12 @@ _llama_cache = {}
 _llama_cache_lock = threading.Lock()
 _llama_last_good = None
 
+# История скорости (tps) по моделям: последние ненулевые значения gauge,
+# вычисленные средние и база счётчиков для кнопки сброса.
+# Ключ — id модели; всё под _tps_lock.
+_tps_lock = threading.Lock()
+_tps_state = {}
+
 _disk_lock = threading.Lock()
 _last_disk_counters = None
 _last_disk_time = None
@@ -225,6 +231,10 @@ def human_bytes(value):
 _llama_metric_keys = (
     "pp_tps",
     "tg_tps",
+    "pp_tps_last",
+    "tg_tps_last",
+    "pp_tps_avg",
+    "tg_tps_avg",
     "prompt_tokens",
     "generated_tokens",
     "requests_processing",
@@ -299,6 +309,39 @@ def _llama_pick(entries, requested):
     return None
 
 
+def _empty_tps_state():
+    """Пустая запись истории tps модели."""
+    return {
+        "pp_last": None,   # последнее ненулевое значение gauge pp
+        "tg_last": None,   # последнее ненулевое значение gauge tg
+        "pp_avg": None,    # последнее вычисленное среднее pp
+        "tg_avg": None,    # последнее вычисленное среднее tg
+        "pp_base": None,   # база счётчиков pp (токены, секунды) для сброса
+        "tg_base": None,   # база счётчиков tg (токены, секунды) для сброса
+    }
+
+
+def _tps_average(counters, base):
+    """Средняя скорость tokens/s по накопительным счётчикам llama.cpp.
+
+    counters и base — пары (токены, секунды); base=None означает счёт
+    с начала загрузки модели. None, если данных нет или после базы
+    ещё не было обработки/генерации.
+    """
+    tokens, seconds = counters
+    if tokens is None or seconds is None:
+        return None
+    if base is not None:
+        base_tokens, base_seconds = base
+        if tokens < base_tokens or seconds < base_seconds:
+            return None  # модель перезапущена — база недействительна
+        tokens -= base_tokens
+        seconds -= base_seconds
+    if seconds <= 0:
+        return None
+    return tokens / seconds
+
+
 def _llama_metrics(model_id):
     """Производительность и MTP из llama-swap /metrics?model=<id>."""
     text = _llama_http_get(
@@ -347,6 +390,51 @@ def _llama_metrics(model_id):
     if processing is not None:
         result["requests_processing"] = str(int(processing))
 
+    # Скорость: среднее по накопительным счётчикам (от базы сброса или от
+    # начала загрузки модели) и последние ненулевые значения gauge
+    pp_counters = (metric("prompt_tokens_total"), metric("prompt_seconds_total"))
+    tg_counters = (metric("tokens_predicted_total"), metric("tokens_predicted_seconds_total"))
+
+    with _tps_lock:
+        state = _tps_state.setdefault(model_id, _empty_tps_state())
+
+        # Перезапуск модели: счётчики уменьшились — база недействительна
+        for base_key, counters in (("pp_base", pp_counters), ("tg_base", tg_counters)):
+            base = state[base_key]
+            if (base is not None and counters[0] is not None
+                    and counters[1] is not None
+                    and (counters[0] < base[0] or counters[1] < base[1])):
+                state[base_key] = None
+
+        pp_avg = _tps_average(pp_counters, state["pp_base"])
+        tg_avg = _tps_average(tg_counters, state["tg_base"])
+
+        # Нет свежих счётчиков — показываем последнее вычисленное среднее
+        if pp_avg is None:
+            pp_avg = state["pp_avg"]
+        else:
+            state["pp_avg"] = pp_avg
+        if tg_avg is None:
+            tg_avg = state["tg_avg"]
+        else:
+            state["tg_avg"] = tg_avg
+
+        if pp is not None and pp > 0:
+            state["pp_last"] = pp
+        if tg is not None and tg > 0:
+            state["tg_last"] = tg
+
+        last_pp, last_tg = state["pp_last"], state["tg_last"]
+
+    if pp_avg is not None:
+        result["pp_tps_avg"] = f"{pp_avg:.1f}"
+    if tg_avg is not None:
+        result["tg_tps_avg"] = f"{tg_avg:.1f}"
+    if last_pp is not None:
+        result["pp_tps_last"] = f"{last_pp:.1f}"
+    if last_tg is not None:
+        result["tg_tps_last"] = f"{last_tg:.1f}"
+
     return result
 
 
@@ -372,8 +460,12 @@ def parse_llama_monitor(model_id=None):
         "model_status": "—",
         "models": [],
         "pp_tps": "—",
-        "prompt_tokens": "—",
         "tg_tps": "—",
+        "pp_tps_last": "—",
+        "tg_tps_last": "—",
+        "pp_tps_avg": "—",
+        "tg_tps_avg": "—",
+        "prompt_tokens": "—",
         "generated_tokens": "—",
         "requests_processing": "—",
         "mtp_acceptance": "—",
@@ -454,8 +546,19 @@ def parse_llama_monitor(model_id=None):
 
     result["model_size"] = human_bytes(meta.get("size"))
 
-    # Метрики производительности и MTP — только для загруженной модели
+    # Метрики производительности и MTP — только для загруженной модели.
+    # Для незагруженной показываем сохранённые среднее/последнее из
+    # истории tps (пустая история — прочерки).
     if entry["status"] != "loaded":
+        with _tps_lock:
+            state = _tps_state.get(entry["id"]) or {}
+
+        for result_key, state_key in (
+                ("pp_tps_avg", "pp_avg"), ("tg_tps_avg", "tg_avg"),
+                ("pp_tps_last", "pp_last"), ("tg_tps_last", "tg_last")):
+            if state.get(state_key) is not None:
+                result[result_key] = f"{state[state_key]:.1f}"
+
         return result
 
     try:
@@ -488,6 +591,61 @@ def parse_llama_monitor(model_id=None):
 def api_llama():
     model_id = request.args.get("model")
     return jsonify(parse_llama_monitor(model_id))
+
+
+@app.post("/api/llama/reset")
+def api_llama_reset():
+    """Сброс накопленных значений скорости модели.
+
+    Фиксирует текущие счётчики llama.cpp как базу: среднее будет считаться
+    с момента сброса. Без параметра model сбрасывает историю всех моделей.
+    """
+    global _llama_last_good
+
+    model_id = (request.args.get("model") or "").strip()
+
+    # Счётчики читаем до сброса, чтобы зафиксировать базу
+    counters = None
+    warning = None
+
+    if model_id:
+        try:
+            text = _llama_http_get(
+                "/metrics?model=" + urllib.parse.quote(model_id)
+            )
+            values = _parse_prometheus(text)
+            counters = {
+                "pp": (values.get("llamacpp:prompt_tokens_total"),
+                       values.get("llamacpp:prompt_seconds_total")),
+                "tg": (values.get("llamacpp:tokens_predicted_total"),
+                       values.get("llamacpp:tokens_predicted_seconds_total")),
+            }
+        except Exception as exc:
+            warning = f"Счётчики не получены, база не установлена: {exc}"
+
+    with _tps_lock:
+        if model_id:
+            state = _tps_state.setdefault(model_id, _empty_tps_state())
+            state["pp_last"] = state["tg_last"] = None
+            state["pp_avg"] = state["tg_avg"] = None
+
+            if counters:
+                if all(v is not None for v in counters["pp"]):
+                    state["pp_base"] = counters["pp"]
+                if all(v is not None for v in counters["tg"]):
+                    state["tg_base"] = counters["tg"]
+        else:
+            _tps_state.clear()
+
+    # Stale-кэш не должен вернуть дорежимные значения
+    with _llama_cache_lock:
+        if model_id:
+            _llama_cache.pop(model_id, None)
+            if (_llama_last_good
+                    and _llama_last_good.get("model_name") == model_id):
+                _llama_last_good = None
+
+    return jsonify({"ok": True, "model": model_id or None, "warning": warning})
 
 
 @app.get("/")

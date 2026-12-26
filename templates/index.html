@@ -7,7 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@14.1.1/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@14.1.1/dist/gridstack-all.js"></script>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=20261224c">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=20261226a">
 </head>
 <body>
 <button class="llama-toggle"
@@ -29,6 +29,8 @@
     <select id="llama-model-select">
       <option value="">— нет данных —</option>
     </select>
+    <button class="llama-reset-btn" id="llama-reset" type="button"
+            title="Сбросить накопленные значения скорости">Сбросить</button>
   </div>
 
   <div class="llama-state" id="llama-state">
@@ -163,6 +165,6 @@
  </div>
 </template>
 <div class="status" id="status">● Подключение…</div>
-<script src="{{ url_for('static', filename='app.js') }}?v=20261224d"></script>
+<script src="{{ url_for('static', filename='app.js') }}?v=20261226a"></script>
 </body>
 </html>
