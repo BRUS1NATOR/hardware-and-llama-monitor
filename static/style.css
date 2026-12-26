@@ -82,6 +82,17 @@ h2 { font-size:14px; margin:0 0 10px }
  flex:1; min-height:0 }
 .bar-single .vbar { width:48px; max-width:48px; height:auto }
 .bar-single .vbar-fill:not(.clock) { background:var(--purple) }
+/* Ступенчатое деление столбиков — 10 сегментов по 10% (LED-шкала):
+   маска вырезает зазоры 2px через весь столбик вместе с заправкой,
+   сегменты выглядят отдельными плитками, верхний заполняется частично.
+   Включается классом body.bar-ticks — чекбокс «Деления на столбиках»;
+   динамические карточки наследуют класс. Без поддержки mask столбик
+   остаётся цельным */
+body.bar-ticks .vbar {
+ -webkit-mask-image:repeating-linear-gradient(to top,
+  #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%);
+ mask-image:repeating-linear-gradient(to top,
+  #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%) }
 /* Шестерёнка и выпадающее меню карточки VRAM */
 .card-gear { position:absolute; top:8px; right:8px; z-index:2;
  border:1px solid transparent; border-radius:7px; padding:2px 6px;
@@ -307,6 +318,21 @@ main.grid-static .chartbox { min-height:150px }
 
 .settings-select:hover {
   border-color:var(--blue);
+}
+
+.settings-check {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:5px 0;
+  font-size:12px;
+  color:var(--text);
+  cursor:pointer;
+  white-space:nowrap;
+}
+
+.settings-check input {
+  accent-color:var(--blue);
 }
 
 .settings-group {

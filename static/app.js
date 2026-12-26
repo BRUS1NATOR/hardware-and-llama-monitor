@@ -194,6 +194,24 @@ document.getElementById('llama-reset').addEventListener('click', async () => {
   updateLlama();
 });
 
+/* ===== Настройки вида графиков =====
+   Состояние «сетки» и «делений» (чекбоксы в разделе «Графики» панели ⚙).
+   Загружается до создания графиков, чтобы динамически создаваемые
+   GPU-карточки сразу получали актуальное состояние сетки */
+const CHART_OPTS_KEY = 'serverMonitorChartOpts.v1';
+const chartOpts = (function () {
+ let raw = null;
+
+ try {
+  raw = JSON.parse(localStorage.getItem(CHART_OPTS_KEY));
+ } catch (e) { /* повреждённый storage — дефолты */ }
+
+ return {
+  grid: !(raw && raw.grid === false),  /* сетка включена по умолчанию */
+  ticks: !!(raw && raw.ticks === true) /* деления выключены по умолчанию */
+ };
+})();
+
 /* Цвета берутся из CSS-переменных темы (см. style.css): d.color — имя
    переменной вида '--blue'. Ссылка на переменную хранится на экземпляре
    графика ($colorVars), чтобы rethemeCharts() перекрасила его при смене
@@ -206,8 +224,8 @@ function makeChart(id,datasets,max=null) {
  }))},options:{responsive:true,maintainAspectRatio:false,animation:false,
  interaction:{intersect:false,mode:'index'},
  plugins:{legend:{labels:{color:cssVar('--chart-legend'),boxWidth:12}}},
- scales:{x:{ticks:{color:cssVar('--chart-ticks'),maxTicksLimit:6},grid:{color:cssVar('--chart-grid')}},
- y:{beginAtZero:true,max:max??undefined,ticks:{color:cssVar('--chart-ticks')},grid:{color:cssVar('--chart-grid')}}}}});
+ scales:{x:{ticks:{color:cssVar('--chart-ticks'),maxTicksLimit:6},grid:{color:cssVar('--chart-grid'),display:chartOpts.grid}},
+ y:{beginAtZero:true,max:max??undefined,ticks:{color:cssVar('--chart-ticks')},grid:{color:cssVar('--chart-grid'),display:chartOpts.grid}}}}});
  charts[id].$colorVars=datasets.map(d=>d.color);
  return charts[id];
 }
@@ -225,8 +243,17 @@ function pushPoint(id,values,label) {
 function set(id,v){document.getElementById(id).textContent=v}
 function fmtGB(b){return (b/1024**3).toFixed(1)+' GB'}
 function fmtRate(b){return (b/1024**2).toFixed(2)+' MB/s'}
-function setBar(id,pct){document.getElementById(id).style.height=Math.max(0,Math.min(100,pct||0))+'%'}
-function setBarEl(el,pct){el.style.height=Math.max(0,Math.min(100,pct||0))+'%'}
+/* Высота столбика: при включённых «делениях» заправка привязывается
+   к сегментам (шаг 10%, округление вверх) — сегмент либо заполнен
+   целиком, либо пуст, получастного верхнего сегмента не возникает;
+   при выключенных — непрерывная плавная заправка */
+function barPct(pct){
+ let v=Math.max(0,Math.min(100,pct||0));
+ if(chartOpts.ticks)v=Math.ceil(v/10)*10;
+ return v;
+}
+function setBar(id,pct){document.getElementById(id).style.height=barPct(pct)+'%'}
+function setBarEl(el,pct){el.style.height=barPct(pct)+'%'}
 function renderCores(cores){
  const root=document.getElementById('cpu-cores');
  if(root.dataset.count!==String(cores.length)){
@@ -706,3 +733,38 @@ document.getElementById('theme-select').addEventListener('change', (e) => {
 document.getElementById('theme-select').value =
  THEMES.includes(document.documentElement.dataset.theme)
  ? document.documentElement.dataset.theme : 'dark';
+
+/* ===== Чекбоксы графиков =====
+   «Отображать сетку» — линии сетки графиков Chart.js; «Деления на
+   столбиках» — класс body.bar-ticks (CSS рисует деления на .vbar).
+   Состояние — в chartOpts (загружен перед makeChart); applyChartOpts()
+   применяет его к существующим графикам и синхронизирует чекбоксы */
+const gridToggle = document.getElementById('chart-grid-toggle');
+const ticksToggle = document.getElementById('bar-ticks-toggle');
+
+function applyChartOpts() {
+ document.body.classList.toggle('bar-ticks', chartOpts.ticks);
+
+ for (const c of Object.values(charts)) {
+  c.options.scales.x.grid.display = chartOpts.grid;
+  c.options.scales.y.grid.display = chartOpts.grid;
+  c.update('none');
+ }
+
+ gridToggle.checked = chartOpts.grid;
+ ticksToggle.checked = chartOpts.ticks;
+}
+
+gridToggle.addEventListener('change', () => {
+ chartOpts.grid = gridToggle.checked;
+ localStorage.setItem(CHART_OPTS_KEY, JSON.stringify(chartOpts));
+ applyChartOpts();
+});
+
+ticksToggle.addEventListener('change', () => {
+ chartOpts.ticks = ticksToggle.checked;
+ localStorage.setItem(CHART_OPTS_KEY, JSON.stringify(chartOpts));
+ applyChartOpts();
+});
+
+applyChartOpts();
